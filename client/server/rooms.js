@@ -162,7 +162,10 @@ export class RoomManager {
 			return;
 		}
 		if (room.hostId === playerId) {
-			room.hostId = room.players.keys().next().value ?? null;
+			room.hostId =
+				[...room.players.values()].find((player) => player.connected)?.id ??
+				room.players.keys().next().value ??
+				null;
 		}
 	}
 

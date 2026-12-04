@@ -48,7 +48,7 @@
 	const getReady = $derived(Math.max(1, Math.ceil((round.roundStartsAt - nowS) / 1000)));
 	const covering = $derived(notStarted || (!panoReady && nowS < round.roundStartsAt + 8000));
 	const untimed = $derived(round.roundEndsAt === null);
-	const canReveal = $derived(untimed && !!me?.isHost);
+	const canReveal = $derived(!!me?.isHost);
 	const roundLabel = $derived(round.maxRounds ? `${round.round}/${round.maxRounds}` : String(round.round));
 	const remaining = $derived(
 		Math.max(0, Math.min(round.timeLimit, Math.ceil(((round.roundEndsAt ?? nowS) - nowS) / 1000)))
@@ -192,7 +192,7 @@
 			class="btn btn-primary absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-[15] -translate-x-1/2 shadow-lg"
 			onclick={revealRound}
 		>
-			{m.reveal_round()}
+			{untimed ? m.reveal_round() : m.end_round_early()}
 		</button>
 	{/if}
 

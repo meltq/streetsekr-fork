@@ -52,7 +52,26 @@ export function attachWebSocketServer(httpServer, { dev = false } = {}) {
 		wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
 	});
 
-	wss.on('connection', (ws) => handleConnection(/** @type {any} */ (ws)));
+	const awaitingPong = new WeakSet();
+	const heartbeat = JSON.stringify({ type: ServerMsg.HEARTBEAT });
+	wss.on('connection', (ws) => {
+		ws.on('pong', () => awaitingPong.delete(ws));
+		handleConnection(/** @type {any} */ (ws));
+	});
+	const heartbeatTimer = setInterval(() => {
+		for (const ws of wss.clients) {
+			if (ws.readyState !== 1) continue;
+			if (awaitingPong.has(ws)) {
+				ws.terminate();
+				continue;
+			}
+			awaitingPong.add(ws);
+			ws.ping();
+			ws.send(heartbeat);
+		}
+	}, 20_000);
+	heartbeatTimer.unref();
+	wss.once('close', () => clearInterval(heartbeatTimer));
 
 	/** @type {any} */ (httpServer)[ATTACHED] = wss;
 	console.log(`[ws] WebSocket server attached on ${WS_PATH}`);
@@ -303,11 +322,6 @@ function handleConnection(ws) {
 		player.connected = false;
 		if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
 		player.disconnectTimer = setTimeout(() => finalizeRemoval(room, playerId), RECONNECT_GRACE_MS);
-
-		if (room.hostId === playerId) {
-			const next = [...room.players.values()].find((p) => p.connected && p.id !== playerId);
-			if (next) room.hostId = next.id;
-		}
 
 		console.log(
 			`[ws] ${player.profile.name} disconnected from ${room.code} — ${Math.round(RECONNECT_GRACE_MS / 1000)}s to reconnect`

@@ -330,7 +330,7 @@ function endRound(room) {
 
 /** @param {Room} room @param {Player} player */
 export function handleRevealRound(room, player) {
-	if (room.hostId === player.id && room.status === 'playing' && room.roundEndsAt === null) {
+	if (room.hostId === player.id && room.status === 'playing') {
 		endRound(room);
 	}
 }

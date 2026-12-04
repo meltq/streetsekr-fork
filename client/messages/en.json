@@ -8,6 +8,8 @@
 	"time_with_untimed": "Time in seconds (0 = untimed)",
 	"untimed": "Untimed",
 	"reveal_round": "Reveal round",
+	"end_round_early": "End round early",
+	"remove_player": "Remove",
 	"end_game": "End game",
 	"hello_world": "Hello, {name} from en!",
 	"active_games": "Active Games",

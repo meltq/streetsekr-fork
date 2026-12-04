@@ -24,7 +24,9 @@
 	const me = $derived(players.find((p) => p.id === game.state.playerId));
 	const isHost = $derived(!!me?.isHost);
 	const host = $derived(players.find((p) => p.isHost));
-	const allReady = $derived(players.length > 0 && players.every((p) => p.isHost || p.ready));
+	const allReady = $derived(
+		players.length > 0 && players.every((p) => p.isHost || !p.connected || p.ready)
+	);
 
 	const numberFields: [keyof Settings, () => string][] = [
 		['maxRounds', m.rounds_with_unlimited],
@@ -291,7 +293,7 @@
 								class:opacity-40={!p.connected}
 							>
 								<Avatar name={p.name} style={p.avatar} size={36} />
-								<span class="font-semibold">{p.name}</span>
+								<span class="min-w-0 truncate font-semibold" title={p.name}>{p.name}</span>
 								{#if p.isHost}
 									<span class="badge badge-success badge-sm gap-1">
 										<Crown class="size-3" /> {m.admin()}
@@ -309,11 +311,11 @@
 									{/if}
 									{#if isHost && !p.isHost}
 										<button
-											class="btn btn-square btn-xs btn-error"
+											class="btn btn-xs btn-outline btn-error shrink-0"
 											aria-label={m.kick_player({ name: p.name })}
 											onclick={() => game.kick(p.id)}
 										>
-											<X class="size-3.5" />
+											{m.remove_player()}
 										</button>
 									{/if}
 								</div>

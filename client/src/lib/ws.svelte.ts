@@ -8,6 +8,7 @@ import type { Profile } from './profile.svelte';
 
 const LAST_ROOM_KEY = 'streetseekr:lastRoom';
 const MAX_BACKOFF_MS = 10000;
+const HEARTBEAT_TIMEOUT_MS = 50000;
 
 function remember(code: string) {
 	if (!browser) return;
@@ -44,10 +45,15 @@ class GameSocket {
 	#shouldReconnect = false;
 	#attempts = 0;
 	#reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+	#heartbeatTimer: ReturnType<typeof setTimeout> | null = null;
 
 	connect(): Promise<void> {
 		if (!browser) return Promise.resolve();
 		if (this.#ws && this.#ws.readyState <= 1 && this.#openPromise) return this.#openPromise;
+		if (this.#reconnectTimer) {
+			clearTimeout(this.#reconnectTimer);
+			this.#reconnectTimer = null;
+		}
 
 		const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
 		const ws = new WebSocket(`${proto}//${location.host}/ws`);
@@ -59,20 +65,36 @@ class GameSocket {
 				this.connected = true;
 				this.reconnecting = false;
 				this.#attempts = 0;
+				this.#watchHeartbeat(ws);
 				if (this.#resume) {
 					this.#send({ type: ClientMsg.JOIN, code: this.#resume.code, profile: this.#resume.profile });
 				}
 				resolve();
 			});
 			ws.addEventListener('error', () => reject(new Error('WebSocket error')));
+			ws.addEventListener('close', () => reject(new Error('WebSocket closed before connecting')));
 		});
 
 		ws.addEventListener('close', () => {
+			if (this.#ws !== ws) return;
+			if (this.#heartbeatTimer) clearTimeout(this.#heartbeatTimer);
+			this.#heartbeatTimer = null;
 			this.connected = false;
+			this.#pendingAck?.reject(new Error('Connection closed'));
+			this.#pendingAck = null;
 			if (this.#shouldReconnect) this.#scheduleReconnect();
 		});
-		ws.addEventListener('message', (ev) => this.#onMessage(ev));
+		ws.addEventListener('message', (ev) => {
+			if (this.#ws !== ws) return;
+			this.#watchHeartbeat(ws);
+			this.#onMessage(ev);
+		});
 		return this.#openPromise;
+	}
+
+	#watchHeartbeat(ws: WebSocket) {
+		if (this.#heartbeatTimer) clearTimeout(this.#heartbeatTimer);
+		this.#heartbeatTimer = setTimeout(() => ws.close(), HEARTBEAT_TIMEOUT_MS);
 	}
 
 	#scheduleReconnect() {
@@ -82,8 +104,6 @@ class GameSocket {
 		this.#attempts++;
 		this.#reconnectTimer = setTimeout(() => {
 			this.#reconnectTimer = null;
-			this.#ws = null;
-			this.#openPromise = null;
 			this.connect().catch(() => {
 			});
 		}, delay);
@@ -96,6 +116,7 @@ class GameSocket {
 		} catch {
 			return;
 		}
+		if (msg.type === ServerMsg.HEARTBEAT) return;
 
 		if (msg.type === ServerMsg.CREATED) {
 			remember(msg.code);

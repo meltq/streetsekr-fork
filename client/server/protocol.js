@@ -21,6 +21,7 @@ export const ClientMsg = /** @type {const} */ ({
 
 /** Message types the server sends to the client. */
 export const ServerMsg = /** @type {const} */ ({
+	HEARTBEAT: 'heartbeat',
 	CREATED: 'created',
 	ROOM_STATE: 'room_state',
 	GENERATION_PROGRESS: 'generation_progress',
