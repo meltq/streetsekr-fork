@@ -1,10 +1,15 @@
 <script lang="ts">
 	import '../app.css';
+	import { onMount } from 'svelte';
 	import AppBar from '../components/AppBar.svelte';
 	import { game } from '$lib/ws.svelte';
 	import { page } from '$app/state';
 
 	let { children } = $props();
+
+	onMount(() => {
+		void import('$lib/city-labels').catch(console.error);
+	});
 
 	const hideAppBar = $derived(
 		game.state.room?.status === 'playing' || page.url.pathname === '/viewer'

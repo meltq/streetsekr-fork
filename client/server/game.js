@@ -2,10 +2,12 @@ import { ServerMsg } from './protocol.js';
 import { roomManager } from './rooms.js';
 import {
 	SETTINGS_BOUNDS,
+	DEFAULT_SETTINGS,
 	ROUND_SUMMARY_PAUSE_MS,
 	GET_READY_MS,
 	ROUND_LOAD_GRACE_MS
 } from './config.js';
+import { curatedRounds, publicPanorama } from './catalog.js';
 import { recordGameResult } from './db.js';
 import { generateRandomPointsForChallenge } from './panoramax/index.js';
 
@@ -50,8 +52,10 @@ function clampFloat(value, bounds, fallback) {
 function sanitizeSettings(raw, current) {
 	/** @type {Partial<import('./protocol.js').Settings>} */
 	const out = {};
-	if ('maxRounds' in raw) out.maxRounds = clampInt(raw.maxRounds, SETTINGS_BOUNDS.maxRounds, current.maxRounds);
-	if ('timeLimit' in raw) out.timeLimit = clampInt(raw.timeLimit, SETTINGS_BOUNDS.timeLimit, current.timeLimit);
+	if ('maxRounds' in raw)
+		out.maxRounds = raw.maxRounds === 0 ? 0 : clampInt(raw.maxRounds, SETTINGS_BOUNDS.maxRounds, current.maxRounds);
+	if ('timeLimit' in raw)
+		out.timeLimit = raw.timeLimit === 0 ? 0 : clampInt(raw.timeLimit, SETTINGS_BOUNDS.timeLimit, current.timeLimit);
 	if ('graceDistance' in raw)
 		out.graceDistance = clampFloat(raw.graceDistance, SETTINGS_BOUNDS.graceDistance, current.graceDistance);
 	if ('fallOfRate' in raw)
@@ -125,7 +129,8 @@ export async function startGame(room, player) {
 	}
 
 	clearTimers(room);
-	const target = room.settings.maxRounds;
+	const unlimited = room.settings.maxRounds === 0;
+	const target = room.settings.maxRounds || DEFAULT_SETTINGS.maxRounds;
 	room.status = 'generating';
 	room.generation = { found: 0, target };
 	room.challenge = null;
@@ -138,10 +143,13 @@ export async function startGame(room, player) {
 	roomManager.broadcastState(room);
 	console.log(`[game] ${room.code} generating ${target} rounds`);
 
-	/** @type {import('./panoramax/index.js').RoundPoint[]} */
+	/** @type {import('./catalog.js').RoundPoint[]} */
 	let rounds = [];
+	let curated = false;
 	try {
-		rounds = await generateRandomPointsForChallenge(room.settings.polygon, target, (found) => {
+		const selected = curatedRounds(room.settings.polygon, unlimited ? Infinity : target);
+		curated = selected !== null;
+		rounds = selected ?? await generateRandomPointsForChallenge(room.settings.polygon, target, (found) => {
 			if (roomManager.getRoom(room.code) !== room || room.status !== 'generating') return;
 			room.generation = { found, target };
 			roomManager.broadcast(room, { type: ServerMsg.GENERATION_PROGRESS, found, target });
@@ -155,14 +163,16 @@ export async function startGame(room, player) {
 		return;
 	}
 
-	if (rounds.length < target) {
+	if (rounds.length === 0 || (!unlimited && !curated && rounds.length < target)) {
 		room.status = 'lobby';
 		room.generation = null;
 		send(player, {
 			type: ServerMsg.ERROR,
 			message:
 				rounds.length === 0
-					? 'No Street View coverage in this area. Try a different area or play worldwide.'
+					? curated
+						? 'No curated panoramas in this area. Try a different area or play worldwide.'
+						: 'No Street View coverage in this area. Try a different area or play worldwide.'
 					: `Only found ${rounds.length}/${target} spots here. Try a bigger/different area or play worldwide.`,
 			code: 'insufficient_coverage'
 		});
@@ -176,6 +186,11 @@ export async function startGame(room, player) {
 	startRound(room, 1);
 }
 
+/** @param {NonNullable<Room['challenge']>} challenge @param {number} number */
+function roundAt(challenge, number) {
+	return challenge.rounds[(number - 1) % challenge.rounds.length];
+}
+
 /** @param {Room} room @param {number} n */
 function startRound(room, n) {
 	clearTimers(room);
@@ -186,28 +201,30 @@ function startRound(room, n) {
 
 	const startsAt = Date.now() + GET_READY_MS;
 	room.roundStartsAt = startsAt;
-	room.roundEndsAt = startsAt + room.settings.timeLimit * 1000;
+	room.roundEndsAt = room.settings.timeLimit ? startsAt + room.settings.timeLimit * 1000 : null;
 	room.roundTimerStarted = false;
+	room.guesses.clear();
 	room.guesses.set(n, new Map());
 	for (const p of room.players.values()) {
 		p.lastRoundPoints = 0;
 		p.finished = false;
 	}
 
-	const r = room.challenge.rounds[n - 1];
+	const r = roundAt(room.challenge, n);
 	roomManager.broadcast(room, {
 		type: ServerMsg.ROUND_START,
 		round: n,
-		maxRounds: room.settings.maxRounds,
+		maxRounds: room.settings.maxRounds === 0 ? 0 : room.challenge.rounds.length,
 		roundStartsAt: startsAt,
 		roundEndsAt: room.roundEndsAt,
 		serverNow: Date.now(),
 		timeLimit: room.settings.timeLimit,
-		pano: { id: r.id, collectionId: r.collectionId, sequenceId: r.sequenceId, viewerBaseUrl: r.viewerBaseUrl }
+		pano: publicPanorama(r)
 	});
 	roomManager.broadcastState(room);
-	console.log(`[game] ${room.code} round ${n}/${room.settings.maxRounds} @ ${r.location}`);
+	console.log(`[game] ${room.code} round ${n}/${room.challenge.rounds.length} @ ${r.location}`);
 
+	if (room.roundEndsAt === null) return;
 	room.roundTimer = setTimeout(
 		() => endRound(room),
 		GET_READY_MS + ROUND_LOAD_GRACE_MS + room.settings.timeLimit * 1000
@@ -220,7 +237,7 @@ function startRound(room, n) {
  * loses time to a cold load. @param {Room} room @param {Player} _player
  */
 export function handleLoaded(room, _player) {
-	if (room.status !== 'playing' || room.roundTimerStarted) return;
+	if (room.status !== 'playing' || room.roundEndsAt === null || room.roundTimerStarted) return;
 	room.roundTimerStarted = true;
 	const startAt = Math.min(
 		Math.max(Date.now(), room.roundStartsAt),
@@ -242,10 +259,10 @@ export function handleLoaded(room, _player) {
  */
 export function handleGuess(room, player, location) {
 	if (room.status !== 'playing' || !room.challenge) return;
-	if (Date.now() > room.roundEndsAt) return;
+	if (room.roundEndsAt !== null && Date.now() > room.roundEndsAt) return;
 	const roundGuesses = room.guesses.get(room.currentRound);
 	if (!roundGuesses) return;
-	const anchor = room.challenge.rounds[room.currentRound - 1];
+	const anchor = roundAt(room.challenge, room.currentRound);
 	if (!anchor) return;
 
 	const loc = normalizeGuess(location);
@@ -268,6 +285,7 @@ export function handleFinish(room, player) {
 	if (room.status !== 'playing') return;
 	player.finished = true;
 	roomManager.broadcastState(room);
+	if (room.roundEndsAt === null) return;
 	const connected = [...room.players.values()].filter((p) => p.connected);
 	if (connected.length > 0 && connected.every((p) => p.finished)) endRound(room);
 }
@@ -277,7 +295,7 @@ function endRound(room) {
 	clearTimers(room);
 	if (!room.challenge) return;
 	const n = room.currentRound;
-	const anchor = room.challenge.rounds[n - 1];
+	const anchor = roundAt(room.challenge, n);
 	const roundGuesses = room.guesses.get(n) ?? new Map();
 
 	for (const [pid, g] of roundGuesses) {
@@ -289,12 +307,12 @@ function endRound(room) {
 	}
 
 	room.status = 'summary';
-	const isLast = n >= room.settings.maxRounds;
+	const isLast = room.settings.maxRounds !== 0 && n >= room.challenge.rounds.length;
 	roomManager.broadcast(room, {
 		type: ServerMsg.ROUND_END,
 		round: n,
 		location: anchor.location,
-		pano: { id: anchor.id, collectionId: anchor.collectionId, viewerBaseUrl: anchor.viewerBaseUrl },
+		pano: publicPanorama(anchor),
 		guesses: [...roundGuesses.entries()].map(([playerId, g]) => ({
 			playerId,
 			location: g.location,
@@ -310,15 +328,27 @@ function endRound(room) {
 	if (!isAlive(room)) return cleanupRoom(room);
 }
 
+/** @param {Room} room @param {Player} player */
+export function handleRevealRound(room, player) {
+	if (room.hostId === player.id && room.status === 'playing' && room.roundEndsAt === null) {
+		endRound(room);
+	}
+}
+
+/** @param {Room} room @param {Player} player */
+export function handleEndGame(room, player) {
+	if (room.hostId === player.id && room.status === 'summary') endGame(room);
+}
+
 /** Host advances from the round summary to the next round (or the final results). @param {Room} room @param {Player} player */
 export function handleNext(room, player) {
-	if (room.hostId !== player.id || room.status !== 'summary') return;
+	if (room.hostId !== player.id || room.status !== 'summary' || !room.challenge) return;
 	if (room.pauseTimer) {
 		clearTimeout(room.pauseTimer);
 		room.pauseTimer = null;
 	}
 	const n = room.currentRound;
-	if (n >= room.settings.maxRounds) endGame(room);
+	if (room.settings.maxRounds !== 0 && n >= room.challenge.rounds.length) endGame(room);
 	else startRound(room, n + 1);
 }
 
@@ -378,30 +408,30 @@ export function syncJoiner(room, player) {
 	const n = room.currentRound;
 
 	if (room.status === 'playing') {
-		const r = room.challenge.rounds[n - 1];
+		const r = roundAt(room.challenge, n);
 		if (r) {
 			send(player, {
 				type: ServerMsg.ROUND_START,
 				round: n,
-				maxRounds: room.settings.maxRounds,
+				maxRounds: room.settings.maxRounds === 0 ? 0 : room.challenge.rounds.length,
 				roundStartsAt: room.roundStartsAt,
 				roundEndsAt: room.roundEndsAt,
 				serverNow: Date.now(),
 				timeLimit: room.settings.timeLimit,
-				pano: { id: r.id, collectionId: r.collectionId, sequenceId: r.sequenceId, viewerBaseUrl: r.viewerBaseUrl }
+				pano: publicPanorama(r)
 			});
 		}
 		return;
 	}
 
 	if (room.status === 'summary') {
-		const anchor = room.challenge.rounds[n - 1];
+		const anchor = roundAt(room.challenge, n);
 		const roundGuesses = room.guesses.get(n) ?? new Map();
 		send(player, {
 			type: ServerMsg.ROUND_END,
 			round: n,
 			location: anchor.location,
-			pano: { id: anchor.id, collectionId: anchor.collectionId, viewerBaseUrl: anchor.viewerBaseUrl },
+			pano: publicPanorama(anchor),
 			guesses: [...roundGuesses.entries()].map(([playerId, g]) => ({
 				playerId,
 				location: g.location,
@@ -409,7 +439,7 @@ export function syncJoiner(room, player) {
 			})),
 			players: roomManager.toPublic(room).players,
 			nextInMs: 0,
-			isLast: n >= room.settings.maxRounds
+			isLast: room.settings.maxRounds !== 0 && n >= room.challenge.rounds.length
 		});
 	}
 }

@@ -95,6 +95,11 @@
 						<button class="btn btn-block btn-success" onclick={() => game.next()}>
 							{result.isLast ? m.final_results() : m.next_round()}
 						</button>
+						{#if !result.isLast}
+							<button class="btn btn-block btn-outline" onclick={() => game.endGame()}>
+								{m.end_game()}
+							</button>
+						{/if}
 					{:else}
 						<p class="text-center text-sm opacity-70">
 							{result.isLast ? m.waiting_host_final() : m.waiting_host_next()}

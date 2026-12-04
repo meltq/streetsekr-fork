@@ -139,12 +139,14 @@
 	onMount(() => {
 		let disposed = false;
 		(async () => {
-			L = await import('leaflet');
+			const [leaflet, { addEnglishBasemap }] = await Promise.all([
+				import('leaflet'),
+				import('$lib/basemap')
+			]);
+			L = leaflet;
 			if (disposed) return;
 			map = L.map(mapEl).setView([20, 0], 2);
-			L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-				attribution: '&copy; OpenStreetMap'
-			}).addTo(map);
+			addEnglishBasemap(map);
 			map.on('click', (e: any) => {
 				if (!drawing) return;
 				drawPts = [...drawPts, [e.latlng.lat, e.latlng.lng]];

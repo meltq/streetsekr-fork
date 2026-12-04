@@ -13,3 +13,6 @@ node_modules
 build
 package
 **/.env
+client/.svelte-kit
+client/build
+client/data

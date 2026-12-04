@@ -167,6 +167,12 @@ class GameSocket {
 	finish() {
 		this.#send({ type: ClientMsg.FINISH });
 	}
+	revealRound() {
+		this.#send({ type: ClientMsg.REVEAL_ROUND });
+	}
+	endGame() {
+		this.#send({ type: ClientMsg.END_GAME });
+	}
 	next() {
 		this.#send({ type: ClientMsg.NEXT });
 	}

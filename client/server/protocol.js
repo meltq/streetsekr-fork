@@ -10,6 +10,8 @@ export const ClientMsg = /** @type {const} */ ({
 	LOADED: 'loaded',
 	FINISH: 'finish',
 	NEXT: 'next',
+	REVEAL_ROUND: 'reveal_round',
+	END_GAME: 'end_game',
 	SAY: 'say',
 	KICK: 'kick',
 	CHECK_ROOM: 'check_room',
@@ -83,7 +85,7 @@ export const ServerMsg = /** @type {const} */ ({
  * @property {number} currentRound
  * @property {number} maxRounds
  * @property {{ found: number, target: number } | null} generation
- * @property {number} roundEndsAt
+ * @property {number | null} roundEndsAt
  */
 
 export {};

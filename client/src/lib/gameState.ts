@@ -36,21 +36,18 @@ export interface PublicRoom {
 	currentRound: number;
 	maxRounds: number;
 	generation: { found: number; target: number } | null;
-	roundEndsAt: number;
+	roundEndsAt: number | null;
 }
 
-export interface Pano {
-	id: string;
-	collectionId: string;
-	sequenceId?: string;
-	viewerBaseUrl: string;
-}
+export type Pano =
+	| { id: string; imageUrl: string; attribution?: string; licenseUrl?: string }
+	| { id: string; collectionId: string; sequenceId?: string; viewerBaseUrl: string };
 
 export interface RoundInfo {
 	round: number;
 	maxRounds: number;
 	roundStartsAt: number;
-	roundEndsAt: number;
+	roundEndsAt: number | null;
 	serverNow: number;
 	timeLimit: number;
 	pano: Pano;

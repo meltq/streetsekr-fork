@@ -14,3 +14,15 @@
 .leaflet-container {
    background: #aad3df;
 }
+.city-label {
+   color: #252e39;
+   font: 600 11px/14px system-ui, sans-serif;
+   pointer-events: none;
+   white-space: nowrap;
+   text-shadow: -1px 0 white, 1px 0 white, 0 -1px white, 0 1px white;
+}
+
+.city-label span::before {
+   content: '•';
+   margin-right: 2px;
+}

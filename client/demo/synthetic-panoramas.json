@@ -1,0 +1,5 @@
+[
+  { "id": "demo-blue", "localPath": "blue.jpg", "location": [-0.1276, 51.5072], "attribution": "Synthetic test image" },
+  { "id": "demo-gold", "localPath": "gold.jpg", "location": [2.3522, 48.8566], "attribution": "Synthetic test image" },
+  { "id": "demo-green", "localPath": "green.jpg", "location": [139.6917, 35.6895], "attribution": "Synthetic test image" }
+]

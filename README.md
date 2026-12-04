@@ -119,3 +119,60 @@ You can of course open issues for bugs, feedback, and feature ideas. All suggest
 - [SQLite](https://www.sqlite.org/)
 - [ws](https://github.com/websockets/ws)
 - [DiceBear](https://www.dicebear.com/)
+
+## Deploy on Render
+
+Push this version to a Git repository you control. In the Render dashboard,
+select **New > Blueprint** and connect that repository. The root
+`render.yaml` creates a free Docker web service in Singapore using the
+existing Dockerfile. The Node server serves both the site and its game
+WebSocket on the same port.
+
+The server already includes the R2 panorama catalog. The browser loads images
+from R2 directly when the bucket allows the deployed origin. Add the service's
+HTTPS origin to the bucket's CORS allowed origins to keep image traffic off
+Render. If the browser cannot fetch a panorama directly, the game can fetch
+it through its own server.
+
+Render's free service spins down after 15 minutes with no inbound traffic.
+Active rooms are held in memory and SQLite statistics are stored on ephemeral
+disk, so both reset when the instance restarts.
+
+## Curated panoramas
+
+Run the local demo from `client/` with Node.js 24 or later:
+
+```sh
+npm ci
+npm run dev:curated
+```
+
+Open http://127.0.0.1:5173 and start a solo game, or create a room and join from a private window. Leave the area unrestricted. The default catalog draws randomly from 3,000 R2-hosted panoramas, including 2,000 in India and 1,000 across 25 other countries. The server keeps the answer coordinates and selects the same panorama for everyone in a room.
+
+To use the three synthetic images from disk instead, run `STREETSEEKR_PANORAMA_CATALOG=demo/synthetic-panoramas.json npm run dev:curated`.
+
+For your own collection, point `STREETSEEKR_PANORAMA_CATALOG` at a JSON file before starting the server. Each row needs a unique ID, answer coordinates in `[longitude, latitude]` order, and one source:
+
+```json
+[
+  {
+    "id": "street-01",
+    "location": [-0.1276, 51.5072],
+    "localPath": "./images/street-01.jpg"
+  },
+  {
+    "id": "street-02",
+    "location": [2.3522, 48.8566],
+    "imageUrl": "https://images.example.com/street-02.jpg",
+    "attribution": "Photographer and image license"
+  }
+]
+```
+
+Use a 2:1 equirectangular image. Local JPEG, PNG and WebP paths can be absolute or relative to the catalog file. Remote images should allow CORS requests from your game's origin. When deploying in Docker, mount the catalog and any local images at paths inside the container and set the environment variable accordingly.
+
+The host's area restriction filters the catalog. Each match draws without repeats and uses fewer rounds if the eligible pool is smaller than the requested count. Restart the server after editing the catalog. Set `STREETSEEKR_PANORAMA_CATALOG` to an empty value to use the original Panoramax selection.
+
+The game preloads the [Natural Earth populated places](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/) dataset as a local app asset for English city labels. Boundaries, streets, and other basemap details use OpenFreeMap tiles.
+
+Set the lobby’s **Rounds** to `0` for unlimited play. The game cycles through the selected panorama pool as needed. Set **Time** to `0` for untimed rounds. The host reveals the answer, then chooses **Next round** or **End game** from the results screen.

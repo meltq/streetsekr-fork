@@ -9,6 +9,8 @@ import {
 	handleLoaded,
 	handleFinish,
 	handleNext,
+	handleRevealRound,
+	handleEndGame,
 	kickPlayer,
 	notifyPlayerLeft,
 	cleanupRoom,
@@ -205,6 +207,18 @@ function handleConnection(ws) {
 			case ClientMsg.FINISH: {
 				const a = active();
 				if (a) handleFinish(a.room, a.player);
+				break;
+			}
+
+			case ClientMsg.REVEAL_ROUND: {
+				const a = active();
+				if (a) handleRevealRound(a.room, a.player);
+				break;
+			}
+
+			case ClientMsg.END_GAME: {
+				const a = active();
+				if (a) handleEndGame(a.room, a.player);
 				break;
 			}
 

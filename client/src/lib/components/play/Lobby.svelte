@@ -27,8 +27,8 @@
 	const allReady = $derived(players.length > 0 && players.every((p) => p.isHost || p.ready));
 
 	const numberFields: [keyof Settings, () => string][] = [
-		['maxRounds', m.rounds],
-		['timeLimit', m.time_s],
+		['maxRounds', m.rounds_with_unlimited],
+		['timeLimit', m.time_with_untimed],
 		['maxPoints', m.maxPoints],
 		['graceDistance', m.tolerance_km],
 		['fallOfRate', m.falloff_km]
@@ -39,7 +39,9 @@
 		fallOfRate: m.falloff_tooltip()
 	};
 
-	const setNum = (field: string, value: string) => game.setSettings({ [field]: Number(value) });
+	function setNum(field: string, value: string) {
+		if (value !== '') game.setSettings({ [field]: Number(value) });
+	}
 
 	const avatarStyle = (playerId?: string) =>
 		players.find((p) => p.id === playerId)?.avatar ?? DEFAULT_AVATAR;
@@ -221,12 +223,14 @@
 		let disposed = false;
 		const onResize = () => map?.invalidateSize();
 		(async () => {
-			L = await import('leaflet');
+			const [leaflet, { addEnglishBasemap }] = await Promise.all([
+				import('leaflet'),
+				import('$lib/basemap')
+			]);
+			L = leaflet;
 			if (disposed) return;
 			map = L.map(mapEl).setView([20, 0], 2);
-			L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-				attribution: '&copy; OpenStreetMap'
-			}).addTo(map);
+			addEnglishBasemap(map);
 			map.on('click', (e: any) => {
 				if (!drawing) return;
 				drawPts = [...drawPts, [e.latlng.lat, e.latlng.lng]];

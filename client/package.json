@@ -13,7 +13,8 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"format": "prettier --write .",
-		"lint": "prettier --check ."
+		"lint": "prettier --check .",
+		"dev:curated": "node --env-file=demo/local.env ./node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-auto": "^6.0.0",
@@ -37,12 +38,15 @@
 	},
 	"dependencies": {
 		"@inlang/paraglide-js": "^2.0.0",
+		"@maplibre/maplibre-gl-leaflet": "^0.1.4",
 		"@panoramax/web-viewer": "^4.4.0",
+		"@photo-sphere-viewer/core": "^5.14.1",
 		"@turf/turf": "^7.2.0",
 		"bad-words": "^4.0.0",
 		"daisyui": "^5.0.50",
 		"leaflet": "^1.9.4",
 		"lucide-svelte": "^0.539.0",
+		"maplibre-gl": "^6.20.0",
 		"ws": "^8.21.0"
 	}
 }

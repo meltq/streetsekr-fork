@@ -26,16 +26,17 @@
 		let map: any;
 		let disposed = false;
 		(async () => {
-			const L = await import('leaflet');
+			const [L, { addEnglishBasemap }] = await Promise.all([
+				import('leaflet'),
+				import('$lib/basemap')
+			]);
 			if (disposed || !mapEl) return;
 			const byId = new Map(pls.map((p) => [p.id, p]));
 			map = L.map(mapEl, { zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false }).setView(
 				[20, 0],
 				2
 			);
-			L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-				attribution: '&copy; OpenStreetMap'
-			}).addTo(map);
+			addEnglishBasemap(map);
 
 			const pts: [number, number][] = [];
 

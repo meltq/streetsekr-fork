@@ -26,8 +26,8 @@
 	let polygon = $state<Feature | null>(null);
 
 	const fields: [keyof typeof s, () => string][] = [
-		['maxRounds', m.rounds],
-		['timeLimit', m.time_s],
+		['maxRounds', m.rounds_with_unlimited],
+		['timeLimit', m.time_with_untimed],
 		['maxPoints', m.maxPoints],
 		['graceDistance', m.tolerance_km],
 		['fallOfRate', m.falloff_km]

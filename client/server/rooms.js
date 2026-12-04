@@ -38,10 +38,10 @@ let playerSeq = 0;
  * @property {number} createdAt
  * @property {Array<{kind: string, name: string, text?: string, playerId?: string}>} chatLog
  * @property {{ found: number, target: number } | null} generation
- * @property {{ rounds: any[] } | null} challenge
+ * @property {{ rounds: import('./catalog.js').RoundPoint[] } | null} challenge
  * @property {number} currentRound
  * @property {number} roundStartsAt
- * @property {number} roundEndsAt
+ * @property {number | null} roundEndsAt
  * @property {boolean} roundTimerStarted
  * @property {Map<number, Map<string, { location: number[] | null, points: number }>>} guesses
  * @property {ReturnType<typeof setTimeout> | null} roundTimer
@@ -85,7 +85,7 @@ export class RoomManager {
 			challenge: null,
 			currentRound: 0,
 			roundStartsAt: 0,
-			roundEndsAt: 0,
+			roundEndsAt: null,
 			roundTimerStarted: false,
 			guesses: new Map(),
 			roundTimer: null,
@@ -179,7 +179,7 @@ export class RoomManager {
 			status: room.status,
 			settings: room.settings,
 			currentRound: room.currentRound,
-			maxRounds: room.settings.maxRounds,
+			maxRounds: room.settings.maxRounds === 0 ? 0 : (room.challenge?.rounds.length ?? room.settings.maxRounds),
 			generation: room.generation,
 			roundEndsAt: room.roundEndsAt,
 			players: [...room.players.values()].map((p) => ({
