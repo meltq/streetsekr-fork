@@ -147,7 +147,7 @@ npm ci
 npm run dev:curated
 ```
 
-Open http://127.0.0.1:5173 and start a solo game, or create a room and join from a private window. Leave the area unrestricted. The default catalog draws randomly from 3,000 R2-hosted panoramas, including 2,000 in India and 1,000 across 25 other countries. The server keeps the answer coordinates and selects the same panorama for everyone in a room.
+Open http://127.0.0.1:5173 and start a solo game, or create a room and join from a private window. Leave the area unrestricted. The default catalog draws randomly from 3,000 R2-hosted panoramas, including 2,000 across 100 Indian urban areas and 1,000 across 25 other countries. The server keeps the answer coordinates and selects the same panorama for everyone in a room.
 
 To use the three synthetic images from disk instead, run `STREETSEEKR_PANORAMA_CATALOG=demo/synthetic-panoramas.json npm run dev:curated`.
 
